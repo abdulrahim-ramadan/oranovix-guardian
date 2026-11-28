@@ -2,7 +2,8 @@
 
 The same idea as ``GeminiConfig.safe_error_text``: the secret is replaced
 and every URL removed. A Telegram token also hides in ``bot<token>``
-paths, so that shape is replaced even when the token is not known here.
+paths, so that shape is replaced even when the token is not known here
+(an older token, say), also with the colon URL-encoded as ``%3A``.
 """
 from __future__ import annotations
 
@@ -12,8 +13,10 @@ from typing import Iterable, Union
 from oranovix_guardian.scanner_engine.gemini_config import GeminiConfig
 
 REDACTED = "<REDACTED>"
-_BOT_TOKEN = re.compile(r"bot\d{3,}:[A-Za-z0-9_-]{10,}")
-_BARE_TOKEN = re.compile(r"\b\d{5,}:[A-Za-z0-9_-]{30,}\b")
+# The colon also appears URL-encoded (%3A) in a quoted URL or path.
+_COLON = r"(?::|%3[Aa])"
+_BOT_TOKEN = re.compile(rf"bot\d{{3,}}{_COLON}[A-Za-z0-9_-]{{10,}}")
+_BARE_TOKEN = re.compile(rf"\b\d{{5,}}{_COLON}[A-Za-z0-9_-]{{30,}}\b")
 MAX_LENGTH = 300
 
 
@@ -23,6 +26,8 @@ def safe_error_text(error: Union[BaseException, str], secrets: Iterable[str] = (
     for secret in secrets:
         if secret:
             text = text.replace(secret, REDACTED)
+            for encoded in (secret.replace(":", "%3A"), secret.replace(":", "%3a")):
+                text = text.replace(encoded, REDACTED)
             # The secret part of a Telegram token alone must not survive either.
             if ":" in secret:
                 tail = secret.split(":", 1)[1]
