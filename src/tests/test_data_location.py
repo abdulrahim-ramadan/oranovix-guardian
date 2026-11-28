@@ -571,11 +571,7 @@ def test_installer_writes_nothing_into_the_app_folder_at_runtime() -> None:
 
 
 def test_versions_agree() -> None:
-    from oranovix_guardian.core.version import APP_VERSION
+    """The installer takes the version from the build (ISCC /DAppVer), which reads core/version.py."""
     text = INSTALLER.read_text(encoding="utf-8")
-    installer_version = re.search(r"^AppVersion=(.+)$", text, re.MULTILINE)
-    main_text = (PROJECT_ROOT / "main.py").read_text(encoding="utf-8")
-
-    assert installer_version is not None and installer_version.group(1).strip() == APP_VERSION
-    assert f"Version: {APP_VERSION}" in main_text
-    assert APP_VERSION == "1.2.0"
+    assert re.search(r"^AppVersion=\{#AppVer\}$", text, re.MULTILINE)
+    assert "Version:" not in (PROJECT_ROOT / "main.py").read_text(encoding="utf-8")

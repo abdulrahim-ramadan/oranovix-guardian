@@ -372,13 +372,10 @@ def test_the_window_asks_tk_for_the_session_end_protocol() -> None:
 # 4. Version
 # ---------------------------------------------------------------------------
 
-def test_version_is_1_2_0_everywhere() -> None:
-    from oranovix_guardian.core.version import APP_VERSION
-
-    assert APP_VERSION == "1.2.0"
+def test_the_installer_takes_the_version_from_the_build() -> None:
     iss = _iss()
-    assert re.search(r"^AppVersion=1\.2\.0$", iss, re.M)
-    assert re.search(r"^OutputBaseFilename=Oranovix_Guardian_Setup_v1\.2\.0$", iss, re.M)
+    assert re.search(r"^AppVersion=\{#AppVer\}$", iss, re.M)
+    assert re.search(r"^OutputBaseFilename=Oranovix_Guardian_Setup_v\{#AppVer\}$", iss, re.M)
     assert "1.1.0" not in iss
 
 
