@@ -1,5 +1,31 @@
 # Oranovix Guardian — Development Progress
 
+## One version everywhere, automatic releases (branch `chore/versioning`, main @ ad26c7b)
+
+Baseline: 2380 passing, 7 skipped, pyright 0 errors. `test_result_pages_only_construct_visible_rows_and_expanded_details` was deselected: it still hung in `mainloop()` (killed after 60 s).
+
+| Step | Change | Main files |
+|------|--------|-----------|
+| 1 | `core/version.py` is the only place the version is written: `APP_NAME`, `APP_VERSION`, `COPYRIGHT`, `version_label()` ("v1.2.0") and `product_string()` ("Oranovix Guardian 1.2.0"). It imports nothing, so the build scripts run it on its own. `app_paths.APP_NAME` is imported from it. | `core/version.py`, `core/app_paths.py` |
+| 2 | Splash, sidebar, About, status bar, window title and title bar read it. "Professional Edition" (and "Freie Edition" in German, the free edition in Arabic) is gone, with the `version_label` translation key. PDF: footer "Oranovix Guardian v1.2.0 Security Report", `/Creator` "Oranovix Guardian 1.2.0", `/Producer` "Oranovix Guardian 1.2.0 (ReportLab)". Daily report footer names the version in all three forms. The CSV export has only a column header row, so no version was added there. | `gui/*.py`, `reports/pdf_generator.py`, `notify/render.py`, `translations/*.json` |
+| 3 | The 17 `Version: x.y.z` docstring lines are removed. | `main.py`, 16 modules |
+| 4 | `build.ps1` reads `APP_VERSION` with a `runpy` one-liner, writes a PyInstaller `--version-file` (`version_info.py`: file and product version, product name, copyright, original file name) and calls `ISCC /DAppVer=<version>`. `installer.iss` stops with `#error` without `AppVer` and uses it for `AppVersion`, `VersionInfoVersion` and `OutputBaseFilename`. | `src/build_tools/build.ps1`, `version_info.py`, `installer.iss` |
+| 5 | `bump_version.py {major\|minor\|patch} [--dry-run]`: updates `version.py`, moves `## [Unreleased]` under `## [x.y.z] - date`, refuses an empty Unreleased section, an existing version and any uncommitted change (also for a dry run); prints the commit, push and tag commands. | `src/build_tools/bump_version.py` |
+| 6 | `CHANGELOG.md` (Keep a Changelog): 1.0.0 and 1.1.0 backfilled, 1.2.0 for everything since. `CONTRIBUTING.md` with "Versioning and releases". README: release badge from GitHub, no version typed in. | `CHANGELOG.md`, `CONTRIBUTING.md`, `README.md` |
+| 7 | `release.yml` on `v*` tags (`contents: write` only there, `windows-2022`): `check_release_tag.py` (tag = `v` + `APP_VERSION`, and a CHANGELOG section exists; writes the release notes), install as in the desktop workflow, `pytest -m "not slow"`, `build.ps1`, SHA256, `gh release create` with the installer and `SHA256SUMS.txt`. `actions/checkout` and `actions/setup-python` pinned to commit SHAs in both workflows. | `.github/workflows/*.yml`, `src/build_tools/check_release_tag.py` |
+| 8 | The hanging test and `test_window_close_runs_the_clean_shutdown` pump `update()` for at most 5 s instead of `mainloop()`. `pytest-timeout` (default 300 s) and `PyYAML` in requirements-dev. | `tests/test_responsive_pages.py`, `tests/test_window_and_icon.py`, `pytest.ini` |
+| 9 | Telegram: every dynamic value is capped at 300 characters ("…") before escaping (also in instant alarms); a line still longer than 4096 is cut only outside tags and entities, with open tags closed and reopened (including the `href`). `safe_error_text` also removes `bot<id>%3A<secret>` and a known token in its encoded form. | `notify/render.py`, `notify/alarms.py`, `notify/telegram.py`, `notify/redaction.py` |
+
+Tests: 2472 passing, 7 skipped, nothing deselected (91 new in `test_versioning.py`, `test_bump_version.py`, `test_release_workflow.py`, `test_telegram_long_values.py`, `test_ci_guards.py`, plus the formerly hanging test). `-m "not slow"`: 2470 passing. Type check: pyright 0 errors. A guard test fails on any `v1.2.3`, `Version: 1`, `AppVersion=1`, `_v1.2.3` or version badge in the package, `main.py`, `src/build_tools` or the README.
+
+Checked on a real build (scratch worktree): `Oranovix Guardian.exe` shows file version 1.2.0.0, product version 1.2.0, product name and copyright; the installer is `Oranovix_Guardian_Setup_v1.2.0.exe` with version 1.2.0. Without `/DAppVer` ISCC stops with the `#error` message.
+
+Known limits:
+
+- The README badge shows the latest GitHub Release, so it shows the old release until v1.2.0 is tagged.
+- The setup exe has no copyright string (Inno's `AppCopyright` is not set).
+- The release workflow runs the whole suite on Windows for the first time; the desktop workflow ran only three files.
+
 ## Clean installer updates (main @ 75e1981)
 
 Baseline: 2215 passing, 7 skipped, pyright 0 errors (53 s). One test was deselected: `test_result_pages_only_construct_visible_rows_and_expanded_details` (from #13) hangs in `mainloop()` on this machine, also alone and on unchanged main; its `after(150, quit)` never runs. It is deselected in every run below and not changed.
