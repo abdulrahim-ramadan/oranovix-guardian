@@ -12,8 +12,6 @@ Architecture:
 Rules are loaded from two JSON files:
   - rules/default_rules.json  — built-in rules shipped with the application.
   - rules/custom_rules.json   — user-defined rules persisted between sessions.
-
-Version: 1.0.0
 """
 from __future__ import annotations
 

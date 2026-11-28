@@ -23,8 +23,6 @@ vulnerability classes across four severity tiers:
 
 After a match is found, ``VulnerabilityDatabase.enrich_issue`` attaches
 educational content to each ``Issue`` object.
-
-Version: 1.1.0
 """
 from __future__ import annotations
 

@@ -7,13 +7,17 @@ import customtkinter as ctk
 
 from oranovix_guardian.gui.theme_manager    import ThemeManager
 from oranovix_guardian.core.language_manager import LanguageManager
-from oranovix_guardian.core.version import APP_VERSION
+from oranovix_guardian.core.version import APP_NAME, version_label
 
 
 class StatusBar(ctk.CTkFrame):
     """Single-row status bar at the bottom of the main window."""
 
     HEIGHT = 26
+
+    @staticmethod
+    def version_text() -> str:
+        return f"{APP_NAME} {version_label()}"
 
     def __init__(self, master, **kwargs) -> None:
         tm = ThemeManager()
@@ -82,7 +86,7 @@ class StatusBar(ctk.CTkFrame):
 
         ctk.CTkLabel(
             self,
-            text=f"Oranovix Guardian v{APP_VERSION}",
+            text=self.version_text(),
             font=ctk.CTkFont(size=10),
             text_color=tm.c("text3"),
             fg_color="transparent",

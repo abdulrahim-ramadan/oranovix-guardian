@@ -12,6 +12,7 @@ import customtkinter as ctk
 from oranovix_guardian.gui.theme_manager    import ThemeManager
 from oranovix_guardian.gui.animation_manager import AnimationManager
 from oranovix_guardian.core.language_manager import LanguageManager
+from oranovix_guardian.core.version import version_label
 
 
 # ── NavItem ───────────────────────────────────────────────────────────────
@@ -200,6 +201,10 @@ class Sidebar(ctk.CTkFrame):
         ("⚙️",  "nav_settings",  "settings"),
     ]
 
+    @staticmethod
+    def version_text() -> str:
+        return version_label()
+
     def __init__(
         self,
         master,
@@ -287,7 +292,7 @@ class Sidebar(ctk.CTkFrame):
         # Version
         ctk.CTkLabel(
             self,
-            text=lm.t("version_label"),
+            text=self.version_text(),
             font=ctk.CTkFont(size=9),
             text_color=tm.c("text3"),
             fg_color="transparent",

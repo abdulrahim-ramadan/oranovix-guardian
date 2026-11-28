@@ -13,6 +13,7 @@ import customtkinter as ctk
 
 from oranovix_guardian.gui.theme_manager import ThemeManager
 from oranovix_guardian.core.language_manager import LanguageManager
+from oranovix_guardian.core.version import APP_NAME
 from oranovix_guardian.gui.asset_helper import load_logo
 
 
@@ -76,7 +77,7 @@ class CustomTitleBar(ctk.CTkFrame):
 
         self._title_lbl = ctk.CTkLabel(
             left,
-            text="Oranovix Guardian",
+            text=APP_NAME,
             font=ctk.CTkFont(family="Segoe UI", size=13, weight="bold"),
             text_color=tm.c("text"), fg_color="transparent",
         )

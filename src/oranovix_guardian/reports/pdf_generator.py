@@ -17,8 +17,6 @@ Architecture:
                              company name, confidentiality label).
   - ``PDFReportGenerator`` — orchestrates the full document build: cover page,
                              executive summary, detailed findings, and footer note.
-
-Version: 1.1.0
 """
 from __future__ import annotations
 
@@ -52,6 +50,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 from oranovix_guardian.core.language_manager import LanguageManager
 from oranovix_guardian.core.app_paths import AppPaths
 from oranovix_guardian.core.settings_file import SettingsFile
+from oranovix_guardian.core.version import product_string, version_label
 from oranovix_guardian.reports.secret_masking import SecretMasker
 from oranovix_guardian.scanner_engine.base import Issue, ScanResult, Severity
 
@@ -429,6 +428,8 @@ class PDFReportGenerator:
             leftMargin=20 * mm,
             topMargin=20 * mm,
             bottomMargin=25 * mm,
+            creator=product_string(),
+            producer=f"{product_string()} (ReportLab)",
         )
         doc.addPageTemplates([self._make_page_template(doc, t, lm)])
 
@@ -518,7 +519,7 @@ class PDFReportGenerator:
             canvas.setFillColor(_Palette.DARK_BG)
             canvas.rect(0, 0, A4[0], 18 * mm, fill=1, stroke=0)
 
-            footer_text = t("pdf_footer", page=doc.page)
+            footer_text = t("pdf_footer", page=doc.page, version=version_label())
             # Use the Arabic-capable font when rendering an RTL document.
             font_name = FontRegistry.get_arabic_font() if lm.is_rtl else "Helvetica"
             canvas.setFont(font_name, 8)

@@ -14,8 +14,6 @@ Key classes:
   - ``BaseAIAnalyzer``  — ABC declaring the ``analyze`` / ``is_available`` contract.
   - ``GeminiAnalyzer``  — live implementation backed by the ``google-genai`` SDK.
   - ``NoOpAnalyzer``    — null-object used when AI is disabled or not configured.
-
-Version: 1.1.0
 """
 from __future__ import annotations
 

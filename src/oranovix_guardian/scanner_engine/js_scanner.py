@@ -17,8 +17,6 @@ After a match is found, ``VulnerabilityDatabase.enrich_issue`` attaches
 educational content (what it is, why it is dangerous, how it is exploited, and
 how to fix it) to each ``Issue`` object so that the reporting layer can
 present rich, developer-friendly findings.
-
-Version: 1.1.0
 """
 from __future__ import annotations
 

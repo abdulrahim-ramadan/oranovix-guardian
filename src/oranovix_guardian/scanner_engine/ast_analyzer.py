@@ -10,8 +10,6 @@ Architecture:
   - ASTRule (ABC) — base class for a single tree-inspection rule.
   - Five concrete rules covering the most impactful Python issues.
   - ASTAnalyzer — orchestrates parse → walk → apply rules.
-
-Version: 1.0.0
 """
 from __future__ import annotations
 

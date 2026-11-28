@@ -19,12 +19,10 @@ widget that exposes every user-configurable preference:
 
 The page is built once per application run (or UI rebuild) by
 :meth:`~gui.app.CodeGuardianApp._build_pages`.
-
-Version: 1.1.0
 """
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, List, Literal, Optional
+from typing import TYPE_CHECKING, List, Literal, Optional, Tuple
 
 import os
 import threading
@@ -40,7 +38,7 @@ from oranovix_guardian.scanner_engine.deps.osv_db import OSVDatabase, OSVUpdateE
 from oranovix_guardian.scanner_engine.gemini_config import GEMINI_API_KEY_ENV, GeminiConfig
 from oranovix_guardian.scanner_engine.rule_engine import RuleEngine, Rule, RuleLanguage, RulePatternError
 from oranovix_guardian.core.settings_file import SettingsFile
-from oranovix_guardian.core.version import APP_VERSION
+from oranovix_guardian.core.version import APP_NAME, version_label
 from oranovix_guardian.reports.pdf_generator import SHOW_SECRETS_SETTING
 
 if TYPE_CHECKING:
@@ -106,6 +104,15 @@ class SettingsPage(ctk.CTkFrame):
         **kwargs:        Additional keyword arguments forwarded to
                          :class:`ctk.CTkFrame`.
     """
+
+    @staticmethod
+    def about_lines() -> List[Tuple[str, int, Literal["normal", "bold"], str]]:
+        """The About card: ``(text, font_size, weight, theme_color_key)`` per line."""
+        return [
+            (APP_NAME, 14, "bold", "text"),
+            (f"Professional Security Scanner  •  {version_label()}", 11, "normal", "text2"),
+            ("100% free — powered by Bandit, Gemini & ReportLab", 10, "normal", "text3"),
+        ]
 
     def __init__(
         self, master, on_theme_toggle, on_lang_change,
@@ -433,13 +440,7 @@ class SettingsPage(ctk.CTkFrame):
         about_sec = _Section(scroll, "ℹ️  About")
         about_sec.pack(fill="x", pady=(0, 20))
 
-        # Each tuple: (text, font_size, weight, theme_color_key)
-        about_lines: list[tuple[str, int, Literal["normal", "bold"], str]] = [
-            ("Oranovix Guardian", 14, "bold", "text"),
-            (f"Professional Security Scanner  •  v{APP_VERSION}", 11, "normal", "text2"),
-            ("100% free — powered by Bandit, Gemini & ReportLab", 10, "normal", "text3"),
-        ]
-        for line in about_lines:
+        for line in self.about_lines():
             ctk.CTkLabel(
                 about_sec, text=line[0],
                 font=ctk.CTkFont(size=line[1], weight=line[2]),

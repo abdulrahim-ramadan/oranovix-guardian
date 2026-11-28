@@ -9,8 +9,6 @@ specific scanners must extend.  The design follows the Template Method pattern:
 ``BaseScanner.scan`` handles lifecycle management (status transitions, timing,
 error capture) and delegates the language-specific work to the abstract
 ``_do_scan`` method implemented by each subclass.
-
-Version: 1.1.0
 """
 from __future__ import annotations
 

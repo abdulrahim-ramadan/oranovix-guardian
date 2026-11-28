@@ -18,8 +18,6 @@ the theme (:mod:`gui.window_frame`). Closing the window runs
 :meth:`CodeGuardianApp._on_close`, and so does a close asked by Windows
 or Restart Manager (Setup): ``WM_CLOSE``, ``WM_QUERYENDSESSION`` and
 ``WM_ENDSESSION`` (:mod:`gui.session_end`).
-
-Version: 1.1.0
 """
 from __future__ import annotations
 
@@ -34,6 +32,7 @@ from typing import TYPE_CHECKING, Any, Optional
 import customtkinter as ctk
 
 from oranovix_guardian.core.language_manager import LanguageManager
+from oranovix_guardian.core.version          import APP_NAME
 from oranovix_guardian.gui.theme_manager     import ThemeManager
 from oranovix_guardian.gui.title_bar         import CustomTitleBar
 from oranovix_guardian.gui.sidebar           import Sidebar
@@ -97,7 +96,7 @@ class CodeGuardianApp(ctk.CTk):
 
         super().__init__()
         # A second start finds this window by its title to bring it forward.
-        self.title("Oranovix Guardian")
+        self.title(APP_NAME)
 
         self._tm: ThemeManager  = tm
         self._lm: LanguageManager = LanguageManager()
