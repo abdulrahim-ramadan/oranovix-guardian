@@ -1,11 +1,13 @@
-; Inno Setup Script — Oranovix Guardian v1.2.0
+; Inno Setup Script — Oranovix Guardian
 ; ────────────────────────────────────────────────────────────────────────────
 ; To compile:
 ;   1. Download Inno Setup (free) from: https://jrsoftware.org/isinfo.php
-;   2. Build the app first: src\build_tools\build.ps1 -NoInstaller
-;      (or run build.ps1 without switches, which also compiles this file)
-;   3. Open this file in Inno Setup Compiler and press F9
-;   4. Result: dist\Oranovix_Guardian_Setup_v1.2.0.exe
+;   2. Run src\build_tools\build.ps1. It builds the app and compiles this
+;      file with ISCC /DAppVer=<version>, the version read from
+;      src\oranovix_guardian\core\version.py.
+;   3. Result: dist\Oranovix_Guardian_Setup_v<version>.exe
+;
+; The version is never written here. Compiling without /DAppVer fails.
 ;
 ; The installer ships the one-folder build (dist\Oranovix Guardian\). A
 ; one-file exe runs as a windowless bootloader plus the app; Restart
@@ -19,11 +21,16 @@
 ; from the code.
 ; ────────────────────────────────────────────────────────────────────────────
 
+#ifndef AppVer
+  #error AppVer is not defined. Build with src\build_tools\build.ps1, or: ISCC /DAppVer=x.y.z installer.iss
+#endif
+
 [Setup]
 AppName=Oranovix Guardian
 ; Paths below are relative to the project root, not to src/build_tools.
 SourceDir=..\..
-AppVersion=1.2.0
+AppVersion={#AppVer}
+VersionInfoVersion={#AppVer}
 AppPublisher=Oranovix
 AppPublisherURL=https://oranovix.com
 AppSupportURL=https://oranovix.com/support
@@ -32,7 +39,7 @@ DefaultDirName={autopf}\Oranovix Guardian
 DefaultGroupName=Oranovix Guardian
 AllowNoIcons=yes
 OutputDir=dist
-OutputBaseFilename=Oranovix_Guardian_Setup_v1.2.0
+OutputBaseFilename=Oranovix_Guardian_Setup_v{#AppVer}
 SetupIconFile=assets\icon.ico
 Compression=lzma
 SolidCompression=yes

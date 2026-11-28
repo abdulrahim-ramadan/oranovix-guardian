@@ -1,5 +1,8 @@
 # Builds the folder "dist\Oranovix Guardian\" (one-folder build) and the
-# installer "dist\Oranovix_Guardian_Setup_v1.2.0.exe", which ships that folder.
+# installer "dist\Oranovix_Guardian_Setup_v<version>.exe", which ships that folder.
+# The version comes from src\oranovix_guardian\core\version.py, the only place
+# it is written: it goes into the exe (Properties, Details) through a generated
+# PyInstaller --version-file, and into the installer as ISCC /DAppVer=<version>.
 #
 #   powershell -ExecutionPolicy Bypass -File src\build_tools\build.ps1
 #   powershell -ExecutionPolicy Bypass -File src\build_tools\build.ps1 -NoInstaller
@@ -22,6 +25,15 @@ $Package = Join-Path $Root "src\oranovix_guardian"
 Set-Location $Root
 $Python = Join-Path $Root "venv\Scripts\python.exe"
 
+# version.py imports nothing, so it runs on its own.
+$Version = (& $Python -c "import runpy; print(runpy.run_path(r'src\oranovix_guardian\core\version.py')['APP_VERSION'])").Trim()
+if ($LASTEXITCODE -ne 0 -or $Version -notmatch '^\d+\.\d+\.\d+$') { throw "Could not read APP_VERSION from core\version.py" }
+Write-Host "Building Oranovix Guardian $Version"
+
+$VersionFile = Join-Path $Root "build\pyinstaller\version_info.txt"
+& $Python (Join-Path $PSScriptRoot "version_info.py") $VersionFile
+if ($LASTEXITCODE -ne 0) { throw "version_info.py failed with exit code $LASTEXITCODE" }
+
 # Read-only resources go into the bundle (sys._MEIPASS). Data the app writes
 # lives in %LOCALAPPDATA%\Oranovix Guardian (core\app_paths.py), so
 # rules\custom_rules.json is not bundled.
@@ -30,6 +42,7 @@ $PyInstallerArgs = @(
     "--paths", (Join-Path $Root "src"),
     "--name", "Oranovix Guardian",
     "--icon", (Join-Path $Root "assets\icon.ico"),
+    "--version-file", $VersionFile,
     "--add-data", "$(Join-Path $Root 'assets');assets",
     "--add-data", "$(Join-Path $Package 'translations');translations",
     "--add-data", "$(Join-Path $Package 'rules\default_rules.json');rules",
@@ -60,5 +73,5 @@ $Iscc = @(
     "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
 ) | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $Iscc) { throw "Inno Setup 6 (ISCC.exe) not found" }
-& $Iscc (Join-Path $PSScriptRoot "installer.iss")
+& $Iscc "/DAppVer=$Version" (Join-Path $PSScriptRoot "installer.iss")
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
