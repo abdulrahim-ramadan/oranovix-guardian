@@ -1,4 +1,5 @@
 """Desktop regressions for target selection and bounded result rendering."""
+import time
 import tkinter as tk
 from concurrent.futures import Future
 from unittest.mock import MagicMock
@@ -43,10 +44,20 @@ def test_result_pages_only_construct_visible_rows_and_expanded_details(monkeypat
         issues = [Issue("Example", "Example", "", Severity.LOW, "example.py", i) for i in range(1, 1001)]
         page._render_issues(ScanResult(".", "example", issues=issues), "ALL")
         page._show_issue_page(996)  # also cancels the previous page's pending batches
-        root.after(150, root.quit)
-        root.mainloop()
-        batch = page._issue_frame.winfo_children()[-1]
-        rows = [row for row in batch.winfo_children() if isinstance(row, IssueAccordion)]
+
+        def visible_rows():
+            children = page._issue_frame.winfo_children()
+            if not children:
+                return []
+            return [row for row in children[-1].winfo_children() if isinstance(row, IssueAccordion)]
+
+        # Not mainloop(): on Windows root.after(150, root.quit) may never fire and the test hangs.
+        deadline = time.monotonic() + 5
+        while len(visible_rows()) < 4 and time.monotonic() < deadline:
+            root.update()
+            time.sleep(0.01)
+        root.update()
+        rows = visible_rows()
         assert [row._issue.line_number for row in rows] == [997, 998, 999, 1000]
         assert not any(row._detail_ready for row in rows)
         rows[0]._toggle()
