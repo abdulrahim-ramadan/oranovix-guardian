@@ -6,8 +6,6 @@ and JWT tokens across ALL file types regardless of programming language.
 
 Architecture follows the existing BaseScanner pattern with ABC-based SecretPattern
 classes for extensibility.
-
-Version: 1.0.0
 """
 from __future__ import annotations
 

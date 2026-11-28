@@ -2,7 +2,9 @@
 The report as plain text, Telegram HTML and an email HTML part.
 
 All three come from one list of lines, so they always say the same.
-Every dynamic value goes through ``html.escape`` in the HTML forms.
+Every dynamic value is cut to ``MAX_VALUE`` characters (``cap``) and then goes
+through ``html.escape`` in the HTML forms, so no single value can grow a line
+beyond the Telegram limit.
 Telegram gets only ``<b>``, ``<i>``, ``<code>`` and ``<a>``, and no tag
 spans two lines (the message may be split between lines). The email
 part is right-to-left for Arabic. Texts follow the UI language.
@@ -15,11 +17,21 @@ from datetime import datetime
 from typing import Callable, List, Mapping, Sequence, Tuple
 
 from oranovix_guardian.core.language_manager import LanguageManager
+from oranovix_guardian.core.version import APP_VERSION
 
 from .models import OutboundMessage
 from .report import SEVERITIES, DailyReport
 
 Translate = Callable[..., str]
+
+#: The longest a single value (path, title, project, network) may be in a message.
+MAX_VALUE = 300
+
+
+def cap(value: str, limit: int = MAX_VALUE) -> str:
+    """*value* cut to *limit* characters, ending in "…" when cut. Applied before escaping."""
+    value = str(value)
+    return value if len(value) <= limit else value[: limit - 1] + "…"
 
 
 @dataclass(frozen=True)
@@ -174,7 +186,7 @@ class ReportRenderer:
     def _rule(self, rule_id: str) -> str:
         key = f"ls_rule_{rule_id.lower()}"
         text = self._t(key)
-        return rule_id if text == key else text
+        return cap(rule_id) if text == key else text
 
     def lines(self, report: DailyReport) -> List[Line]:
         t = self._t
@@ -197,12 +209,12 @@ class ReportRenderer:
         else:
             lines.append(Line("text", (Seg(t("nt_feed_counts", new=report.feed_new, exposed=report.feed_exposed)),)))
         for hit in report.feed_hits:
-            segs = [Seg(hit.title, "b", hit.url)]
+            segs = [Seg(cap(hit.title), "b", hit.url)]
             if hit.cve_ids:
                 segs.append(Seg(" "))
-                segs.append(Seg(", ".join(hit.cve_ids), "code"))
+                segs.append(Seg(cap(", ".join(hit.cve_ids)), "code"))
             if hit.projects:
-                segs.append(Seg(" " + t("nt_feed_affects", projects=", ".join(hit.projects))))
+                segs.append(Seg(" " + t("nt_feed_affects", projects=cap(", ".join(hit.projects)))))
             if hit.exploited:
                 segs.append(Seg(" " + t("nt_feed_exploited"), "i"))
             lines.append(Line("item", tuple(segs)))
@@ -210,7 +222,7 @@ class ReportRenderer:
         if report.sites:
             section("nt_sec_uptime")
             for site in report.sites:
-                label = f"{site.project} ({site.host})" if site.host else site.project
+                label = cap(f"{site.project} ({site.host})" if site.host else site.project)
                 if site.down_since is not None and site.back_up_at is None:
                     text = t("nt_site_down", site=label, time=local(site.down_since).strftime(self.TIME))
                 else:
@@ -226,7 +238,7 @@ class ReportRenderer:
             if report.sentinel_networks:
                 lines.append(Line("text", (Seg(t("nt_sentinel_networks")),)))
                 for network, hits in report.sentinel_networks:
-                    lines.append(Line("item", (Seg(network, "code"), Seg(f": {hits}"))))
+                    lines.append(Line("item", (Seg(cap(network), "code"), Seg(f": {hits}"))))
         else:
             lines.append(Line("text", (Seg(t("nt_none")),)))
 
@@ -234,7 +246,7 @@ class ReportRenderer:
         if report.integrity_by_severity:
             lines.append(Line("text", (Seg(t("nt_live_counts", counts=self._counts(report.integrity_by_severity))),)))
             for severity, path in report.integrity_paths:
-                lines.append(Line("item", (Seg(self._severity(severity) + " "), Seg(path, "code"))))
+                lines.append(Line("item", (Seg(self._severity(severity) + " "), Seg(cap(path), "code"))))
         else:
             lines.append(Line("text", (Seg(t("nt_none")),)))
 
@@ -244,8 +256,8 @@ class ReportRenderer:
             lines.append(Line("text", (Seg(t("nt_scan_none")),)))
         else:
             lines.append(Line("text", (Seg(t("nt_scan_line", date=local(scan.date).strftime(self.DATE),
-                                              project=scan.project, counts=self._counts(scan.counts) or "0")),)))
+                                              project=cap(scan.project), counts=self._counts(scan.counts) or "0")),)))
 
         lines.append(Line("blank"))
-        lines.append(Line("text", (Seg(t("nt_report_footer"), "i"),)))
+        lines.append(Line("text", (Seg(t("nt_report_footer", version=APP_VERSION), "i"),)))
         return lines

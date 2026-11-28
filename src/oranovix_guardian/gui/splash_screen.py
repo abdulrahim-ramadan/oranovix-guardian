@@ -11,7 +11,7 @@ from typing import Callable
 
 import customtkinter as ctk
 
-from oranovix_guardian.core.version import APP_VERSION
+from oranovix_guardian.core.version import APP_NAME, version_label
 from oranovix_guardian.gui.animation_manager import AnimationManager
 from oranovix_guardian.gui.asset_helper      import load_logo
 
@@ -26,6 +26,10 @@ class SplashScreen(ctk.CTkToplevel):
     GLOW_START = "#1a0000"
     TEXT_DIM   = "#555555"
     TEXT_FULL  = "#ffffff"
+
+    @staticmethod
+    def version_text() -> str:
+        return version_label()
 
     def __init__(self, parent, on_done: Callable[[], None]) -> None:
         super().__init__(parent)
@@ -127,7 +131,7 @@ class SplashScreen(ctk.CTkToplevel):
 
         # Version
         ctk.CTkLabel(
-            self, text=f"v{APP_VERSION}  •  Professional Edition",
+            self, text=self.version_text(),
             font=ctk.CTkFont(size=9),
             text_color="#333333", fg_color="transparent",
         ).pack()
@@ -156,7 +160,7 @@ class SplashScreen(ctk.CTkToplevel):
         self.after(
             400,
             lambda: AnimationManager.type_text(
-                self, "Oranovix Guardian",
+                self, APP_NAME,
                 lambda t: self._title_var.set(t),
                 char_delay=55,
                 on_done=self._on_typing_done,

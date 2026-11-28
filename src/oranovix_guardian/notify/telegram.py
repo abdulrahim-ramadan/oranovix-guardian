@@ -8,8 +8,11 @@ redirects and the system trust store. The token is part of every URL
 ``safe_error_text`` before it is returned, logged or stored.
 
 Messages use ``parse_mode=HTML``. The renderer only emits ``<b>``,
-``<i>``, ``<code>`` and ``<a>``, escapes every value, and never lets a
-tag span two lines, so a long message can be split at line boundaries.
+``<i>``, ``<code>`` and ``<a>``, caps and escapes every value, and never
+lets a tag span two lines, so a long message can be split at line
+boundaries. A line that is still too long is cut only outside tags and
+entities, with its open tags closed and reopened: Telegram refuses a part
+that does not parse ("can't parse entities").
 """
 from __future__ import annotations
 
@@ -36,23 +39,79 @@ def valid_token(token: str) -> bool:
     return bool(_TOKEN.match(token or ""))
 
 
-def split_message(text: str, limit: int = MAX_MESSAGE) -> List[str]:
-    """Parts of at most *limit* characters, cut only between lines.
+_PIECE = re.compile(r"<[^<>]*>|&#?[A-Za-z0-9]+;|[^<&]+|[<&]")
+_TAG_NAME = re.compile(r"</?([A-Za-z]+)")
 
-    Only a single line longer than *limit* is cut inside; it then fills
-    parts of its own.
+
+def _cut_line(line: str, limit: int) -> List[str]:
+    """One HTML line in pieces of at most *limit* characters.
+
+    It is cut only in text, never inside a tag or an entity (``&amp;``).
+    The tags open at a cut are closed at the end of the piece and opened
+    again, with their attributes, at the start of the next one, so every
+    piece parses on its own.
+    """
+    pieces: List[str] = []
+    stack: List[Tuple[str, str]] = []           # (name, opening tag) of the open tags
+
+    def closing(tags: List[Tuple[str, str]]) -> str:
+        return "".join(f"</{name}>" for name, _ in reversed(tags))
+
+    current, content = "", False
+
+    def flush() -> None:
+        nonlocal current, content
+        pieces.append(current + closing(stack))
+        current, content = "".join(tag for _, tag in stack), False
+
+    for token in _PIECE.findall(line):
+        name = _TAG_NAME.match(token) if len(token) > 2 and token[0] == "<" and token[-1] == ">" else None
+        entity = len(token) > 2 and token[0] == "&" and token[-1] == ";"
+        if name is None and not entity:
+            while token:                         # text: may be cut anywhere
+                room = limit - len(current) - len(closing(stack))
+                if room <= 0 and content:
+                    flush()
+                    continue
+                room = max(room, 1)
+                current, token, content = current + token[:room], token[room:], True
+            continue
+        if name is not None and token.startswith("</"):
+            stack = stack[:-1] if stack else stack  # a closing tag always fits: its room was kept free
+            current += token
+            continue
+        after = stack + [(name.group(1).lower(), token)] if name is not None else stack
+        needed = len(current) + len(token) + len(closing(after)) + (1 if name is not None else 0)
+        if needed > limit and content:
+            flush()
+        current += token
+        if name is not None:
+            stack = after
+        else:
+            content = True
+    if current:
+        pieces.append(current + closing(stack))
+    return pieces
+
+
+def split_message(text: str, limit: int = MAX_MESSAGE) -> List[str]:
+    """Parts of at most *limit* characters, cut between lines.
+
+    Only a single line longer than *limit* is cut inside, outside of tags
+    and entities and with its open tags closed and reopened (``_cut_line``).
     """
     if len(text) <= limit:
         return [text]
     parts: List[str] = []
     current = ""
     for line in text.split("\n"):
-        while len(line) > limit:
+        if len(line) > limit:
             if current:
                 parts.append(current)
                 current = ""
-            parts.append(line[:limit])
-            line = line[limit:]
+            pieces = _cut_line(line, limit)
+            parts.extend(pieces[:-1])
+            line = pieces[-1]
         candidate = f"{current}\n{line}" if current else line
         if current and len(candidate) > limit:
             parts.append(current)

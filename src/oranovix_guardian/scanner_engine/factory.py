@@ -11,8 +11,6 @@ individual scanner modules directly.
 The factory also exposes two introspection helpers — ``all_supported_extensions``
 and ``all_scanners`` — which are used by the UI and CLI layers to enumerate
 capabilities without hard-coding language lists elsewhere.
-
-Version: 1.1.0
 """
 from __future__ import annotations
 

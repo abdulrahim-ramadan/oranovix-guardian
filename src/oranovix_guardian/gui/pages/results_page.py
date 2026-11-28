@@ -31,8 +31,6 @@ Key classes:
 P1 fix note: ``_refresh_stats`` count_up calls now use
 ``lambda v, l=lbl: l.configure(text=v)`` to capture the label reference
 correctly inside the loop closure.
-
-Version: 1.1.0
 """
 from __future__ import annotations
 

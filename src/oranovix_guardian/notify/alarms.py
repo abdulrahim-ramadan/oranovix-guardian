@@ -27,7 +27,7 @@ from oranovix_guardian.scanner_engine.categories import IssueCategory
 from .models import OutboundMessage
 from .outbox import Clock, Outbox, local_now
 from .redaction import scrub_addresses
-from .render import ReportRenderer
+from .render import ReportRenderer, cap
 from .settings import NotifyConfig
 
 
@@ -97,7 +97,7 @@ class NotifyChannel(AlarmChannel):
             fallback = issue.rule_id if issue.category is IssueCategory.NETWORK else issue.title
             rule = lm.rule_title((issue.rule_id, *issue.also_detected_by), fallback)
             where = issue.filename
-        rule, where = scrub_addresses(rule) or issue.rule_id, scrub_addresses(where)
-        counts = ", ".join(f"{scrub_addresses(name)} {count}" for name, count in alarm.counts_by_language.items())
+        rule, where = cap(scrub_addresses(rule) or issue.rule_id), cap(scrub_addresses(where))
+        counts = cap(", ".join(f"{scrub_addresses(name)} {count}" for name, count in alarm.counts_by_language.items()))
         body = [lm.t("nt_alarm_text", rule=rule, file=where), lm.t("alarm_counts", counts=counts)]
         return self._renderer().simple(message_id, "alarm", lm.t("nt_alarm_subject"), body, now)

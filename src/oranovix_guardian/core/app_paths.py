@@ -27,7 +27,8 @@ import sys
 from pathlib import Path
 from typing import List, Optional, Sequence
 
-APP_NAME = "Oranovix Guardian"
+from oranovix_guardian.core.version import APP_NAME  # noqa: F401  (also imported from here)
+
 DATA_DIR_ENV = "ORANOVIX_DATA_DIR"
 
 _PACKAGE_ROOT = Path(__file__).resolve().parents[1]

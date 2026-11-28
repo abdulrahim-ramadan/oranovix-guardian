@@ -1,0 +1,45 @@
+name: Release
+
+# Push a tag vX.Y.Z (after the bump is merged, see CONTRIBUTING.md) and this
+# builds the installer and creates the GitHub Release "Oranovix Guardian vX.Y.Z".
+on:
+  push:
+    tags: ['v*']
+
+# Only this workflow may write: it creates the release.
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: Check the tag against APP_VERSION and read the release notes
+        run: python src/build_tools/check_release_tag.py "$env:GITHUB_REF_NAME" --notes release_notes.md
+      - name: Install build and test dependencies
+        run: |
+          python -m venv venv
+          .\venv\Scripts\python -m pip install -r src/requirements.txt -r src/requirements-dev.txt "pyinstaller>=6,<7"
+      - name: Run the test suite
+        run: .\venv\Scripts\python -m pytest -q -m "not slow"
+      - name: Build application and installer
+        run: .\src\build_tools\build.ps1
+      - name: Compute the SHA256 of the installer
+        run: |
+          $installer = Get-Item "dist/Oranovix_Guardian_Setup_$env:GITHUB_REF_NAME.exe"
+          $hash = (Get-FileHash $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $($installer.Name)" | Out-File -FilePath SHA256SUMS.txt -Encoding ascii
+          Add-Content -Path release_notes.md -Encoding utf8 -Value "`nSHA256 ($($installer.Name)): ``$hash``"
+          Get-Content SHA256SUMS.txt
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$env:GITHUB_REF_NAME" `
+            "dist/Oranovix_Guardian_Setup_$env:GITHUB_REF_NAME.exe" SHA256SUMS.txt `
+            --verify-tag --title "Oranovix Guardian $env:GITHUB_REF_NAME" --notes-file release_notes.md

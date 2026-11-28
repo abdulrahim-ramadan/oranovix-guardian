@@ -18,8 +18,6 @@ that comes back may contain those placeholders; it is shown as returned
 and the real values are never put back.  A finding in the secret category
 is never sent.  The API key travels in the ``x-goog-api-key`` header,
 never in the URL.
-
-Version: 1.0.0
 """
 from __future__ import annotations
 

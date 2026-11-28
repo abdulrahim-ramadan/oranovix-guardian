@@ -140,7 +140,16 @@ def test_window_close_runs_the_clean_shutdown(app: Any) -> None:
     app._live_defense, app._threat_hub, app._log_sentinel = live, hub, sentinel
     instance = app._test_instance
     app.after(0, app._on_close)
-    app.mainloop()
+    # Not mainloop(): it may never return on Windows. Pump events for at most 5 s.
+    import time
+    import tkinter as tk
+    deadline = time.monotonic() + 5
+    while instance.released == 0 and time.monotonic() < deadline:
+        try:
+            app.update()
+        except tk.TclError:          # _on_close destroyed the window
+            break
+        time.sleep(0.01)
     assert (live.shut_down, hub.shut_down, sentinel.shut_down) == (1, 1, 1)
     assert instance.released == 1
 
