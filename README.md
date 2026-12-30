@@ -156,7 +156,7 @@ The SMTP password and the bot token are kept in the Windows Credential Manager, 
 | Language | Engine | Key Rules |
 |----------|--------|-----------|
 | **Python** | Bandit + regex | eval (B307), os.system (B605), SQL injection (B608), hardcoded secrets, path traversal, weak hash |
-| **JavaScript / TypeScript** | Regex | eval, innerHTML XSS, document.write, hardcoded secrets, SQL concat, child_process injection, open redirect |
+| **JavaScript / TypeScript** | Regex | eval, innerHTML / insertAdjacentHTML / document.write XSS (rated by the value: static HTML is Info, untrusted sources HIGH), hardcoded secrets, SQL concat, child_process injection, open redirect |
 | **PHP** | Regex | eval, system/exec, SQL injection, file inclusion, XSS echo, MD5 passwords |
 | **Java** | Regex | Runtime.exec, SQL string concat, ObjectInputStream deserialization, hardcoded credentials |
 | **C#** | Regex | Process.Start, SQL string concat, BinaryFormatter, hardcoded passwords |

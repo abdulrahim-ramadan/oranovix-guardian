@@ -479,18 +479,27 @@ class ScanResult:
         return sum(1 for i in self.issues if i.severity == Severity.LOW)
 
     @property
+    def info_count(self) -> int:
+        """Number of LOW findings that are hints only (e.g. static HTML)."""
+        return sum(1 for i in self.issues if i.severity == Severity.LOW and i.category.is_info)
+
+    @property
     def risk_score(self) -> int:
         """Risk score 0-100 that approaches 100 without saturating early.
 
-        ``weighted = 40*C + 20*H + 5*M + 1*L`` and every 40 weighted points
-        halve the remaining distance to 100, so 3 criticals (88) still
-        score lower than 10 criticals (100).
+        ``weighted = 40*C + 20*H + 5*M + 1*L + 0.1*I`` and every 40 weighted
+        points halve the remaining distance to 100, so 3 criticals (88)
+        still score lower than 10 criticals (100). Info findings (I, LOW
+        hints such as static HTML) count a tenth of a LOW: two of them
+        leave the score at 0, five add 1 point, twenty about 3.
         """
+        info = self.info_count
         weighted = (
             self.critical_count * 40
             + self.high_count * 20
             + self.medium_count * 5
-            + self.low_count * 1
+            + (self.low_count - info) * 1
+            + info * 0.1
         )
         return round(100 * (1 - 0.5 ** (weighted / 40)))
 
