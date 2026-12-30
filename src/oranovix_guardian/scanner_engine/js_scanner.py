@@ -13,6 +13,12 @@ vulnerability classes from CRITICAL (``eval()``, hardcoded secrets,
 concatenation, ``child_process.exec``), down to LOW (``debugger`` statements,
 security-related TODO comments).
 
+The HTML sinks (``document.write()``, ``innerHTML``/``outerHTML``,
+``insertAdjacentHTML()``, rules JS005-JS007) are rated by what is written to
+them, see ``html_sink``: static HTML is LOW (Info), HTML built from
+variables MEDIUM, data from a known untrusted source HIGH, and values passed
+through ``DOMPurify.sanitize()`` are not reported.
+
 After a match is found, ``VulnerabilityDatabase.enrich_issue`` attaches
 educational content (what it is, why it is dangerous, how it is exploited, and
 how to fix it) to each ``Issue`` object so that the reporting layer can
@@ -24,8 +30,9 @@ import re
 from pathlib import Path
 from typing import List, Optional, Tuple
 
-from .categories import category_for_rule
+from .categories import IssueCategory, category_for_rule
 from .base import BaseScanner, Issue, Language, ScanResult, Severity
+from .html_sink import SINK_PATTERNS, HtmlSinkAnalyzer, SinkVerdict
 from .vulnerability_db import VulnerabilityDatabase
 from .output_encoding import all_wrapped
 
@@ -47,10 +54,12 @@ class JSScanner(BaseScanner):
 
     Rules are divided into four severity tiers:
 
-    - **CRITICAL** (JS001–JS005): ``eval()``, ``new Function()``, string-argument
-      ``setTimeout``/``setInterval``, hardcoded secrets, ``document.write()``.
-    - **HIGH** (JS006–JS010): ``innerHTML``/``outerHTML`` assignment, SQL
-      concatenation, ``child_process`` execution with concatenated args, open redirect.
+    - **CRITICAL** (JS001–JS004): ``eval()``, ``new Function()``, string-argument
+      ``setTimeout``/``setInterval``, hardcoded secrets.
+    - **HIGH** (JS008–JS010): SQL concatenation, ``child_process`` execution
+      with concatenated args, open redirect.
+    - HTML sinks (JS005–JS007): ``document.write()``, ``innerHTML``/``outerHTML``,
+      ``insertAdjacentHTML()``; LOW to HIGH depending on the value, see ``html_sink``.
     - **MEDIUM** (JS011–JS013): sensitive data logged to ``console.log``,
       ``localStorage`` storing secrets, ``Math.random()`` for security.
     - **LOW** (JS014–JS015): ``debugger`` statements, security TODO comments.
@@ -117,7 +126,9 @@ class JSScanner(BaseScanner):
             A list of ``Issue`` objects for every matched line; may be empty.
         """
         issues: List[Issue] = []
-        lines = Path(fpath).read_text(encoding="utf-8", errors="ignore").splitlines()
+        text = Path(fpath).read_text(encoding="utf-8", errors="ignore").replace("\r\n", "\n")
+        lines = text.split("\n")
+        sinks: Optional[HtmlSinkAnalyzer] = None
 
         for lineno, line in enumerate(lines, 1):
             stripped = line.strip()
@@ -127,6 +138,16 @@ class JSScanner(BaseScanner):
                 continue
 
             for pattern, title, severity, vuln_key, rule_id in self._rules:
+                if rule_id in SINK_PATTERNS:
+                    match = re.search(pattern, line)
+                    if not match:
+                        continue
+                    sinks = sinks or HtmlSinkAnalyzer(text)
+                    verdict = sinks.assess(rule_id, lineno, match.end())
+                    if verdict is None:
+                        continue            # sanitized or empty: not this rule
+                    issues.append(self._sink_issue(verdict, rule_id, vuln_key, fpath, lineno, stripped))
+                    break
                 if re.search(pattern, line, re.IGNORECASE):
                     adjusted = self._output_severity(rule_id, line, severity)
                     if adjusted is None:
@@ -150,6 +171,62 @@ class JSScanner(BaseScanner):
                     break  # one issue per line max – first matching rule wins
 
         return issues
+
+    _SINK_NAMES = {"JS005": "document.write()", "JS006": "innerHTML/outerHTML", "JS007": "insertAdjacentHTML()"}
+
+    @classmethod
+    def _sink_issue(cls, verdict: SinkVerdict, rule_id: str, vuln_key: str,
+                    fpath: str, lineno: int, stripped: str) -> Issue:
+        """The finding for an HTML sink, worded after what is written to it."""
+        sink = cls._SINK_NAMES[rule_id]
+        category = category_for_rule(rule_id)
+        fix = ""
+        if verdict.kind == "source":
+            src = verdict.source
+            assert src is not None
+            title = f"{sink} Set from Untrusted Data – DOM XSS"
+            description = (f"Detected: {stripped[:120]}\n"
+                           f"Source: {src.label}, line {src.line}: {src.code}")
+            recommendation = (f"Data from {src.label} (line {src.line}) reaches {sink}. "
+                              "Write it with textContent, or sanitize it with DOMPurify.sanitize().")
+            confidence = "HIGH"
+        elif verdict.kind == "dynamic":
+            title = f"{sink} Built from Variables – Potential XSS"
+            description = f"Detected: {stripped[:120]}"
+            recommendation = ("The HTML is built from variables. If any of them can hold user data, "
+                              "write it with textContent or sanitize it with DOMPurify.sanitize().")
+            confidence = "MEDIUM"
+        else:
+            category = IssueCategory.INFO_STATIC_HTML
+            title = f"Info: static HTML in {sink}"
+            description = f"Detected: {stripped[:120]}\nThe HTML is a fixed string; no data is inserted."
+            recommendation = ("Not a vulnerability. As a style improvement, build the elements with "
+                              "document.createElement() and fill them with textContent, so later "
+                              "edits cannot add data to the HTML string by accident.")
+            fix = ("Static HTML cannot inject anything. To keep it that way when the code changes, "
+                   "prefer DOM methods:\n\n"
+                   "    const day = document.createElement('span');\n"
+                   "    day.className = 'holiday-day';\n"
+                   "    day.textContent = value;\n"
+                   "    chip.append(day);")
+            confidence = "HIGH"
+        issue = Issue(
+            rule_id=rule_id,
+            category=category,
+            title=title,
+            description=description,
+            severity=verdict.severity,
+            file_path=fpath,
+            line_number=lineno,
+            code_snippet=stripped[:200],
+            recommendation=recommendation,
+            confidence=confidence,
+            fix_suggestion=fix,
+        )
+        VulnerabilityDatabase.enrich_issue(issue, vuln_key)
+        issue.cwe = "CWE-79"                        # same tags on every level
+        issue.owasp_category = "A03:2021 – Injection"
+        return issue
 
     # Request data in the response is safe when an encoder wraps every use.
     _REQUEST_VALUE = re.compile(r"\breq(?:uest)?\s*\.\s*(?:query|body|params|cookies|headers)\b", re.IGNORECASE)
@@ -252,11 +329,11 @@ class JSScanner(BaseScanner):
                 "secret_exposed",
                 "JS004",
             ),
-            # document.write() with a variable – XSS via HTML injection
+            # document.write(): severity from the value, see html_sink
             (
-                r"\bdocument\s*\.\s*write\s*\(",
+                SINK_PATTERNS["JS005"],
                 "document.write() – Potential XSS",
-                Severity.CRITICAL,
+                Severity.HIGH,
                 "js_dom_xss",
                 "JS005",
             ),
@@ -272,17 +349,17 @@ class JSScanner(BaseScanner):
                 "JS017",
             ),
 
-            # innerHTML / outerHTML assignment with a variable (reflected XSS)
+            # innerHTML / outerHTML assignment: severity from the value
             (
-                r"\.(innerHTML|outerHTML)\s*=\s*(?!['\"`])",
+                SINK_PATTERNS["JS006"],
                 "innerHTML/outerHTML Assignment – Potential XSS",
                 Severity.HIGH,
                 "js_innerhtml",
                 "JS006",
             ),
-            # insertAdjacentHTML – another XSS vector
+            # insertAdjacentHTML(): severity from the value
             (
-                r"\.\s*insertAdjacentHTML\s*\(",
+                SINK_PATTERNS["JS007"],
                 "insertAdjacentHTML() – Potential XSS",
                 Severity.HIGH,
                 "js_innerhtml",

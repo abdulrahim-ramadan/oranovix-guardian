@@ -8,6 +8,12 @@ How versions are bumped and released is described in [CONTRIBUTING.md](CONTRIBUT
 
 ## [Unreleased]
 
+### Changed
+- Fewer false alarms for `innerHTML`, `outerHTML`, `insertAdjacentHTML()` and `document.write()` in JavaScript and TypeScript: fixed HTML strings are now a LOW "Info: static HTML" hint instead of HIGH, HTML built from variables is MEDIUM, and only data from the URL, cookies, web storage, `postMessage`, `fetch` responses, input values or form data is HIGH, with the line the data comes from. Values passed through `DOMPurify.sanitize()` and `innerHTML = ''` are no longer reported. Info hints barely change the risk score.
+
+### Fixed
+- HTML built with template literals (`` `<b>${name}</b>` ``) is now checked; it was skipped before.
+
 ## [1.2.0] - 2026-11-28
 
 ### Added

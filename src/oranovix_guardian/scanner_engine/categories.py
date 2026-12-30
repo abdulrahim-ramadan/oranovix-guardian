@@ -41,7 +41,18 @@ class IssueCategory(str, Enum):
     DEPENDENCY = "dependency"
     INTEGRITY = "integrity"
     ATTACK = "attack"               # seen in a web server log, not in the code
+    INFO_STATIC_HTML = "info_static_html"   # HTML sink with a fixed string: style, not a weakness
     OTHER = "other"
+
+    @property
+    def label(self) -> str:
+        """Name shown to people, e.g. ``Info: static HTML``."""
+        return _LABELS.get(self, self.value.replace("_", " ").capitalize())
+
+    @property
+    def is_info(self) -> bool:
+        """Findings that are hints, not weaknesses; they barely count in the risk score."""
+        return self in _INFO
 
     @classmethod
     def parse(cls, value: str) -> "IssueCategory":
@@ -53,6 +64,8 @@ class IssueCategory(str, Enum):
 
 
 _C = IssueCategory
+_LABELS = {_C.INFO_STATIC_HTML: "Info: static HTML"}
+_INFO = frozenset({_C.INFO_STATIC_HTML})
 
 # Categories for rules whose engines identify them only by rule ID.
 RULE_CATEGORIES: dict[str, IssueCategory] = {
